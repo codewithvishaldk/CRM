@@ -20,6 +20,7 @@ object Live {
     @Volatile var incoming = false
     @Volatile var muted = false
     @Volatile var speaker = false
+    @Volatile var route = 0                 // CallAudioState route: speaker / bluetooth / wired / earpiece
     @Volatile var endNote = ""
 
     // incoming caller card from the CRM

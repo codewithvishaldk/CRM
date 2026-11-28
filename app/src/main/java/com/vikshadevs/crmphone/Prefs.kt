@@ -14,6 +14,24 @@ object Prefs {
 
     fun name(c: Context): String = sp(c).getString("name", "") ?: ""
     fun setName(c: Context, v: String) { sp(c).edit().putString("name", v).apply() }
+    /** Id of this phone. The CRM lets one phone use an account at a time. ANDROID_ID stays the same after a re-install. */
+    fun devId(c: Context): String {
+        val s = sp(c)
+        var d = s.getString("dev", "") ?: ""
+        if (d.isEmpty()) {
+            val a = try { android.provider.Settings.Secure.getString(c.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "" } catch (e: Exception) { "" }
+            d = if (a.length >= 8 && a != "9774d56d682e549c") "a$a" else "u" + java.util.UUID.randomUUID().toString().replace("-", "")
+            s.edit().putString("dev", d).apply()
+        }
+        return d
+    }
+
+    fun model(): String = (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).trim().take(60)
+
+    /** Reason shown on the login screen after the app logged itself out. */
+    fun notice(c: Context): String = sp(c).getString("notice", "") ?: ""
+    fun setNotice(c: Context, v: String) { sp(c).edit().putString("notice", v).apply() }
+
     fun logout(c: Context) { sp(c).edit().putString("token", "").putString("name", "").apply() }
 
     /** 0 = phone default, 1 = SIM 1, 2 = SIM 2 (used for calls placed from the CRM / dial pad) */

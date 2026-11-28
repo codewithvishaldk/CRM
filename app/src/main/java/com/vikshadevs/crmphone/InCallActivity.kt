@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.view.Gravity
@@ -35,6 +36,33 @@ class InCallActivity : Activity() {
     }
     private val listener: () -> Unit = { render() }
     private var closing = false
+    private var prox: PowerManager.WakeLock? = null
+
+    /** Screen goes off near the ear (like every phone app). Off again on speaker / bluetooth / headset and when the call is over. */
+    private fun wantProximity(): Boolean {
+        val ph = Live.phase
+        if (!(ph == "connecting" || ph == "ringing" || ph == "active")) return false
+        val r = Live.route
+        if (Live.speaker || r == CallAudioState.ROUTE_SPEAKER || r == CallAudioState.ROUTE_BLUETOOTH || r == CallAudioState.ROUTE_WIRED_HEADSET) return false
+        return true
+    }
+
+    private fun proximity(on: Boolean) {
+        try {
+            if (on) {
+                if (prox == null) {
+                    val pm = getSystemService(PowerManager::class.java)
+                    if (!pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) return
+                    val l = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "crm:prox")
+                    l.setReferenceCounted(false)
+                    prox = l
+                }
+                if (prox?.isHeld != true) prox?.acquire()
+            } else if (prox?.isHeld == true) {
+                prox?.release()
+            }
+        } catch (e: Exception) { }
+    }
 
     private fun dp(v: Int) = Ui.dp(this, v)
 
@@ -104,6 +132,7 @@ class InCallActivity : Activity() {
     override fun onPause() {
         Live.unlisten(listener)
         h.removeCallbacks(tick)
+        proximity(false)
         super.onPause()
     }
 
@@ -135,6 +164,7 @@ class InCallActivity : Activity() {
     private fun render() {
         val call = CrmInCallService.primary()
         val ph = Live.phase
+        proximity(wantProximity())
         val incomingRinging = call != null && call.state == Call.STATE_RINGING
         status.text = Live.status.uppercase()
         val c = Live.card
@@ -209,6 +239,11 @@ class InCallActivity : Activity() {
             lp.topMargin = dp(26)
             ctl.addView(end, lp)
         }
+    }
+
+    override fun onDestroy() {
+        proximity(false)
+        super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")

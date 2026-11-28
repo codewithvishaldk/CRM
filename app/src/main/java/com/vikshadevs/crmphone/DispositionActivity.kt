@@ -73,14 +73,38 @@ class DispositionActivity : Activity() {
         // suggestion: nobody picked up -> DNP with the matching reason
         val list = Live.statusList(this)
         if (list != null) { preselect(list); render() }
-        else {
-            render()
-            Bg.pool.execute {
-                val r = Api.call(this, "me")
-                val a = r.optJSONArray("statuses")
-                Bg.ui { if (a != null) { Live.saveStatuses(this, a); preselect(a) }; render() }
+        else loadStatuses()
+    }
+
+    private var loadError = ""
+    private var attempt = 0
+
+    private fun loadStatuses() {
+        loadError = ""
+        render()
+        val my = ++attempt
+        Bg.pool.execute {
+            var a: JSONArray? = null
+            var err = ""
+            for (i in 0 until 3) {                       // a network that just came back after the call gets two more tries
+                val r = try { Api.boot(this) } catch (e: Exception) { JSONObject().put("ok", false).put("error", "Could not load") }
+                a = r.optJSONArray("statuses")
+                if (a != null || r.optBoolean("auth")) { if (a == null) err = r.str("error"); break }
+                err = r.str("error")
+                try { Thread.sleep(1500) } catch (e: InterruptedException) { break }
+            }
+            Bg.ui {
+                if (isFinishing || my != attempt) return@ui
+                if (a != null) { Live.saveStatuses(this, a); preselect(a) } else loadError = err.ifEmpty { "Could not load" }
+                render()
             }
         }
+        Bg.main.postDelayed({                              // safety: never show "Loading..." for ever
+            if (!isFinishing && my == attempt && Live.statusList(this) == null && loadError.isEmpty()) {
+                loadError = "The CRM is slow. Check the internet and try again."
+                render()
+            }
+        }, 15000)
     }
 
     private fun preselect(list: JSONArray) {
@@ -140,7 +164,14 @@ class DispositionActivity : Activity() {
 
         val list = Live.statusList(this)
         add(label("DISPOSITION"))
-        if (list == null) { add(Ui.text(this, "Loading...", 14f, Ui.MUT)); return }
+        if (list == null) {
+            if (loadError.isEmpty()) add(Ui.text(this, "Loading...", 14f, Ui.MUT))
+            else {
+                add(Ui.text(this, loadError, 14f, Ui.RED))
+                add(Ui.button(this, "Try again", Ui.GREEN, Color.WHITE) { loadStatuses() }, 10)
+            }
+            return
+        }
         val grid = GridLayout(this)
         grid.columnCount = 2
         for (i in 0 until list.length()) {

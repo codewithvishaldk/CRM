@@ -74,6 +74,8 @@ class MainActivity : Activity() {
         val pass = field("Password", true)
         val msg = Ui.text(this, "", 14f, Ui.RED)
         msg.setPadding(0, dp(4), 0, dp(10))
+        val why = Prefs.notice(this)
+        if (why.isNotEmpty()) { msg.text = why; Prefs.setNotice(this, "") }
         val go = Ui.button(this, "Login") {}
         go.setOnClickListener {
             val u = user.text.toString().trim()
@@ -101,6 +103,10 @@ class MainActivity : Activity() {
                         msg.setTextColor(Ui.RED)
                         msg.text = when (r.code) {
                             401 -> "Wrong username or password"
+                            409 -> {
+                                val m = try { JSONObject(r.body).optString("model", "") } catch (e: Exception) { "" }
+                                "This account is already logged in on " + (if (m.isNotEmpty()) m else "another phone") + ". Log out there first, or ask the admin to free it."
+                            }
                             429 -> "Too many wrong tries. Wait 10 minutes."
                             -1 -> "No internet or the CRM is not reachable"
                             else -> "Login failed (" + r.code + ")"
@@ -154,7 +160,11 @@ class MainActivity : Activity() {
     }
 
     fun loggedOut() { CallService.stop(this); Prefs.logout(this); render() }
-    fun logout() { loggedOut() }
+    fun logout() {
+        val t = Prefs.token(this)
+        if (t.isNotEmpty()) Bg.pool.execute { Api.remoteLogout(this, t) }      // frees the account for another phone
+        loggedOut()
+    }
 
     // ---------------------------------------------------------------- lifecycle
     override fun onCreate(b: Bundle?) {
@@ -187,7 +197,7 @@ class MainActivity : Activity() {
         if (loggedIn()) {
             me?.refresh()
             Bg.pool.execute {
-                val r = Api.call(this, "me")
+                val r = Api.boot(this)
                 Bg.ui {
                     if (r.optBoolean("auth")) { loggedOut(); return@ui }
                     r.optJSONArray("statuses")?.let { Live.saveStatuses(this, it) }

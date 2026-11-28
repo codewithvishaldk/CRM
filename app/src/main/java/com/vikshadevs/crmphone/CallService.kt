@@ -50,6 +50,7 @@ class CallService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private var worker: Thread? = null
+    private var nextBoot = 0L
     private var rxOn = false
     private var status = "Starting"
 
@@ -142,12 +143,18 @@ class CallService : Service() {
                 if (r.ok) {
                     val dial = JSONObject(r.body).optString("dial", "")
                     setStatus("Connected \u00b7 " + Calls.hhmm())
+                    if (System.currentTimeMillis() >= nextBoot) {          // disposition buttons: fetched ahead, so the screen after a call never waits
+                        val b = Api.boot(this)
+                        val arr = b.optJSONArray("statuses")
+                        if (arr != null) Live.saveStatuses(this, arr)
+                        nextBoot = System.currentTimeMillis() + (if (arr != null) 6 * 3600 * 1000L else 30 * 1000L)
+                    }
                     if (dial.isNotEmpty() && dial != "null") {
                         AppLog.add("PC call: $dial")
                         Calls.place(this, dial)
                     }
                 } else if (r.code == 403) {
-                    AppLog.add("login expired, please log in again")
+                    AppLog.add("logged out by the CRM")
                     Prefs.logout(this)
                     running = false
                     stopSelf()

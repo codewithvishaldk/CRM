@@ -11,8 +11,8 @@ android {
         applicationId = "com.vikshadevs.crmphone"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "2.1"
     }
     buildTypes {
         release { isMinifyEnabled = false }

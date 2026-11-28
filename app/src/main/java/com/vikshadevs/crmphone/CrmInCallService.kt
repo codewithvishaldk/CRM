@@ -106,6 +106,9 @@ class CrmInCallService : InCallService() {
             Live.connectedAt = 0
             AppLog.add("dialling $num")
             Bg.events.execute { Api.event(this, "started") }
+            Bg.pool.execute {                                     // disposition buttons are ready before the call ends
+                if (Live.statusList(this) == null) Api.boot(this).optJSONArray("statuses")?.let { Live.saveStatuses(this, it) }
+            }
         }
         onState(call, call.state)
         openCallScreen()
@@ -128,6 +131,7 @@ class CrmInCallService : InCallService() {
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
         Live.muted = audioState.isMuted
         Live.speaker = audioState.route == CallAudioState.ROUTE_SPEAKER
+        Live.route = audioState.route
         Live.changed()
     }
 
