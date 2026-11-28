@@ -112,6 +112,7 @@ class CrmInCallService : InCallService() {
         }
         onState(call, call.state)
         openCallScreen()
+        ongoing()
     }
 
     override fun onCallRemoved(call: Call) {
@@ -122,6 +123,9 @@ class CrmInCallService : InCallService() {
         wasActive.remove(call)
         cancelRing()
         if (calls.isEmpty()) {
+            Rec.stop(this, 0, 0)
+            RecService.stop(this)
+            try { getSystemService(NotificationManager::class.java).cancel(CallNotif.NID) } catch (e: Exception) { }
             Live.muted = false
             Live.speaker = false
         }
@@ -133,6 +137,7 @@ class CrmInCallService : InCallService() {
         Live.speaker = audioState.route == CallAudioState.ROUTE_SPEAKER
         Live.route = audioState.route
         Live.changed()
+        if (Rec.active && Rec.usingMic) Bg.main.postDelayed({ recRoute() }, 600)
     }
 
     private fun onState(call: Call, state: Int) {
@@ -143,6 +148,7 @@ class CrmInCallService : InCallService() {
             }
             Call.STATE_DIALING -> {
                 Live.phase = "ringing"; Live.status = "Ringing..."
+                if (!incoming) recStart(numberOf(call), true)             // the recording starts with the ringing
             }
             Call.STATE_RINGING -> {
                 Live.phase = "incoming"; Live.status = "Incoming call"
@@ -153,6 +159,7 @@ class CrmInCallService : InCallService() {
                 Live.connectedAt = if (ct > 0) ct else System.currentTimeMillis()
                 Live.phase = "active"; Live.status = "Connected"
                 cancelRing()
+                recStart(numberOf(call), !incoming)                       // incoming calls are recorded from the moment they are answered
                 if (!incoming && answeredSent.add(call)) {
                     AppLog.add("customer picked up")
                     Bg.events.execute { Api.event(this, "answered") }
@@ -162,13 +169,44 @@ class CrmInCallService : InCallService() {
             Call.STATE_DISCONNECTING -> { Live.status = "Ending..." }
             Call.STATE_DISCONNECTED -> finish(call, incoming)
         }
+        ongoing()
         Live.changed()
+    }
+
+    // ---------- recording + the "call is on" notification ----------
+    private fun recStart(num: String, outgoing: Boolean) {
+        if (Rec.active) return
+        val n = if (num.isNotEmpty()) num else Live.phone
+        RecService.start(this)
+        Rec.begin(this, n, outgoing)
+        if (Rec.active) recRoute() else RecService.stop(this)
+    }
+
+    /** When the phone line cannot be recorded and the microphone is used, the call goes on speaker so the customer is on the recording too. */
+    fun recRoute() {
+        if (!Rec.active || !Rec.usingMic || !Prefs.recSpeaker(this)) return
+        val r = Live.route
+        if (r == CallAudioState.ROUTE_BLUETOOTH || r == CallAudioState.ROUTE_WIRED_HEADSET || r == CallAudioState.ROUTE_SPEAKER) return
+        try { setAudioRoute(CallAudioState.ROUTE_SPEAKER) } catch (e: Exception) { }
+    }
+
+    private fun ongoing() {
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            val live = calls.any { it.state != Call.STATE_DISCONNECTED && it.state != Call.STATE_RINGING }
+            if (live) {
+                CallNotif.channel(this)
+                nm.notify(CallNotif.NID, CallNotif.build(this))
+            } else nm.cancel(CallNotif.NID)
+        } catch (e: Exception) { }
     }
 
     private fun finish(call: Call, incoming: Boolean) {
         val ct = call.details.connectTimeMillis
         val talk = if (ct > 0) ((System.currentTimeMillis() - ct) / 1000).toInt() else 0
         val note = causeText(call.details.disconnectCause, ct > 0 || wasActive.contains(call))
+        Rec.stop(this, Live.crmCallId, talk)                              // saves the recording and sends it to the CRM
+        RecService.stop(this)
         Live.phase = "ended"
         Live.status = if (talk > 0) "$note \u00b7 ${Ui.secs(talk)}" else note
         Live.endNote = note

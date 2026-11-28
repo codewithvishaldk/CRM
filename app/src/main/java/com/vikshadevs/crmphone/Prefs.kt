@@ -40,4 +40,8 @@ object Prefs {
 
     fun overlay(c: Context): Boolean = sp(c).getBoolean("overlay", true)
     fun setOverlay(c: Context, v: Boolean) { sp(c).edit().putBoolean("overlay", v).apply() }
+
+    /** While recording from the microphone the call is put on speaker, so the customer's voice is recorded too. */
+    fun recSpeaker(c: Context): Boolean = sp(c).getBoolean("rec_speaker", true)
+    fun setRecSpeaker(c: Context, v: Boolean) { sp(c).edit().putBoolean("rec_speaker", v).apply() }
 }

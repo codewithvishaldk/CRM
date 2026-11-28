@@ -166,7 +166,7 @@ class InCallActivity : Activity() {
         val ph = Live.phase
         proximity(wantProximity())
         val incomingRinging = call != null && call.state == Call.STATE_RINGING
-        status.text = Live.status.uppercase()
+        status.text = Live.status.uppercase() + (if (Rec.active) "   \u25CF REC" else "")
         val c = Live.card
         val nm = if (Live.name.isNotEmpty()) Live.name else (c?.str("name") ?: "")
         nameV.text = if (nm.isNotEmpty()) nm else (if (Live.phone.isNotEmpty()) Live.phone else "Unknown")

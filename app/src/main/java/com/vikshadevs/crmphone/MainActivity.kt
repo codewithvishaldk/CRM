@@ -237,6 +237,7 @@ class MainActivity : Activity() {
         l.add(Manifest.permission.READ_PHONE_STATE)
         l.add(Manifest.permission.READ_CALL_LOG)
         l.add(Manifest.permission.CALL_PHONE)
+        l.add(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS)
         return l
     }

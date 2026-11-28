@@ -524,6 +524,16 @@ class MeView(private val act: MainActivity) : ScrollView(act) {
         row("CRM connection", CallService.running, "Start") { CallService.start(act); refresh() }
         if (!dialer) row("Caller popup (works without the default Phone app)", Overlay.canDraw(act), "Allow") { act.askOverlay() }
 
+        row("Call recording: microphone permission", act.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED, "Allow") { act.askRuntime() }
+        val waiting = Rec.pending(act)
+        row("Recordings waiting to upload: $waiting" + (if (Rec.lastMsg.isNotEmpty()) "  (${Rec.lastMsg})" else ""), waiting == 0, "Upload now") { Rec.kick(act); refresh() }
+        val spk = android.widget.CheckBox(act)
+        spk.text = "Speaker on while recording (records the customer's voice too)"
+        spk.textSize = 13f
+        spk.isChecked = Prefs.recSpeaker(act)
+        spk.setOnCheckedChangeListener { _, v -> Prefs.setRecSpeaker(act, v) }
+        box.addView(spk)
+
         box.addView(Ui.text(act, "Calling SIM", 12f, Ui.MUT, true).also { it.setPadding(0, Ui.dp(act, 14), 0, Ui.dp(act, 4)) })
         val sim = Spinner(act)
         sim.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, arrayOf("Phone default", "SIM 1", "SIM 2"))

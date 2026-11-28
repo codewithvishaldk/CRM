@@ -131,4 +131,32 @@ object Api {
         if (r.code == 403) { j.put("auth", true); if (r.body.contains("other_device")) j.put("error", "You were logged out: this account is now logged in on another phone.") }
         return j
     }
+
+    /** One chunk of a call recording (raw bytes). The CRM answers {ok, have}: how many bytes it already holds, so an upload can always resume. */
+    fun rec(c: Context, key: String, off: Long, fin: Boolean, reset: Boolean, extra: String, body: ByteArray): Res {
+        val base = Prefs.base(c).trimEnd('/')
+        var conn: HttpURLConnection? = null
+        return try {
+            val u = "$base/app.php?t=${Prefs.token(c)}&a=rec&v=1${devQ(c)}&k=$key&off=$off&fin=${if (fin) 1 else 0}${if (reset) "&rst=1" else ""}$extra"
+            val k = URL(u).openConnection() as HttpURLConnection
+            conn = k
+            k.connectTimeout = 15000
+            k.readTimeout = 40000
+            k.requestMethod = "POST"
+            k.doOutput = true
+            k.setFixedLengthStreamingMode(body.size)
+            k.setRequestProperty("Content-Type", "application/octet-stream")
+            k.setRequestProperty("User-Agent", "CrmPhone/2.2")
+            k.outputStream.use { it.write(body) }
+            val code = k.responseCode
+            val st = if (code in 200..299) k.inputStream else k.errorStream
+            val txt = st?.bufferedReader()?.use { it.readText() } ?: ""
+            authCheck(c, code, txt)
+            Res(code, txt)
+        } catch (e: Exception) {
+            Res(-1, e.message ?: e.javaClass.simpleName)
+        } finally {
+            conn?.disconnect()
+        }
+    }
 }

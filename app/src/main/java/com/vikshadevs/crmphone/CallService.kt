@@ -51,6 +51,7 @@ class CallService : Service() {
     private val io = Executors.newSingleThreadExecutor()
     private var worker: Thread? = null
     private var nextBoot = 0L
+    private var nextRec = 0L
     private var rxOn = false
     private var status = "Starting"
 
@@ -149,6 +150,7 @@ class CallService : Service() {
                         if (arr != null) Live.saveStatuses(this, arr)
                         nextBoot = System.currentTimeMillis() + (if (arr != null) 6 * 3600 * 1000L else 30 * 1000L)
                     }
+                    if (System.currentTimeMillis() >= nextRec) { nextRec = System.currentTimeMillis() + 30000L; Rec.kick(this) }   // call recordings still waiting to upload
                     if (dial.isNotEmpty() && dial != "null") {
                         AppLog.add("PC call: $dial")
                         Calls.place(this, dial)
