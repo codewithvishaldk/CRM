@@ -44,6 +44,7 @@ object Rec {
 
     @Volatile var active = false
     @Volatile var usingMic = false
+    @Volatile var speakerDone = false
     @Volatile var uploading = false
     @Volatile var lastMsg = ""
 
@@ -67,6 +68,7 @@ object Rec {
         maxAmp = 0
         checks = 0
         silentNoted = false
+        speakerDone = false
         file = File(dir(c), "$key.m4a")
         if (!open(c, 0)) {
             lastMsg = "Recorder could not start: call not recorded"

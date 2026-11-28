@@ -128,6 +128,7 @@ class CrmInCallService : InCallService() {
             try { getSystemService(NotificationManager::class.java).cancel(CallNotif.NID) } catch (e: Exception) { }
             Live.muted = false
             Live.speaker = false
+            Prox.update(this)
         }
         Live.changed()
     }
@@ -136,8 +137,8 @@ class CrmInCallService : InCallService() {
         Live.muted = audioState.isMuted
         Live.speaker = audioState.route == CallAudioState.ROUTE_SPEAKER
         Live.route = audioState.route
+        Prox.update(this)
         Live.changed()
-        if (Rec.active && Rec.usingMic) Bg.main.postDelayed({ recRoute() }, 600)
     }
 
     private fun onState(call: Call, state: Int) {
@@ -170,6 +171,7 @@ class CrmInCallService : InCallService() {
             Call.STATE_DISCONNECTED -> finish(call, incoming)
         }
         ongoing()
+        Prox.update(this)
         Live.changed()
     }
 
@@ -184,7 +186,8 @@ class CrmInCallService : InCallService() {
 
     /** When the phone line cannot be recorded and the microphone is used, the call goes on speaker so the customer is on the recording too. */
     fun recRoute() {
-        if (!Rec.active || !Rec.usingMic || !Prefs.recSpeaker(this)) return
+        if (!Rec.active || !Rec.usingMic || !Prefs.recSpeaker(this) || Rec.speakerDone) return
+        Rec.speakerDone = true                                            // only once per call: if the agent switches the speaker off, it stays off
         val r = Live.route
         if (r == CallAudioState.ROUTE_BLUETOOTH || r == CallAudioState.ROUTE_WIRED_HEADSET || r == CallAudioState.ROUTE_SPEAKER) return
         try { setAudioRoute(CallAudioState.ROUTE_SPEAKER) } catch (e: Exception) { }

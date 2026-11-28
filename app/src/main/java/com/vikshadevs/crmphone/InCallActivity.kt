@@ -132,7 +132,6 @@ class InCallActivity : Activity() {
     override fun onPause() {
         Live.unlisten(listener)
         h.removeCallbacks(tick)
-        proximity(false)
         super.onPause()
     }
 
@@ -164,7 +163,7 @@ class InCallActivity : Activity() {
     private fun render() {
         val call = CrmInCallService.primary()
         val ph = Live.phase
-        proximity(wantProximity())
+        Prox.update(this)
         val incomingRinging = call != null && call.state == Call.STATE_RINGING
         status.text = Live.status.uppercase() + (if (Rec.active) "   \u25CF REC" else "")
         val c = Live.card
@@ -242,7 +241,6 @@ class InCallActivity : Activity() {
     }
 
     override fun onDestroy() {
-        proximity(false)
         super.onDestroy()
     }
 
