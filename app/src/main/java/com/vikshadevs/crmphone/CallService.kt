@@ -166,6 +166,7 @@ class CallService : Service() {
 
     // ---------- phone state ----------
     private fun onPhone(st: String, num: String) {
+        if (CrmInCallService.inst != null) return                  // default Phone app: CrmInCallService reports exact states
         when (st) {
             TelephonyManager.EXTRA_STATE_RINGING -> {
                 ringing = true

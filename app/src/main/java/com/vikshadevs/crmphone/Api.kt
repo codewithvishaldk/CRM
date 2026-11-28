@@ -4,6 +4,7 @@ import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import org.json.JSONObject
 
 object Api {
     class Res(val code: Int, val body: String) {
@@ -74,5 +75,32 @@ object Api {
             try { Thread.sleep(1500) } catch (x: InterruptedException) { return false }
         }
         return false
+    }
+
+    /** Any agent function of the web CRM (queue, search, call_start, disposition ...). Blocking: call it from a background thread. */
+    fun call(c: Context, fn: String, body: JSONObject = JSONObject()): JSONObject {
+        val base = Prefs.base(c).trimEnd('/')
+        var conn: HttpURLConnection? = null
+        return try {
+            val k = URL("$base/app.php?t=${Prefs.token(c)}&a=api&f=$fn").openConnection() as HttpURLConnection
+            conn = k
+            k.connectTimeout = 10000
+            k.readTimeout = 25000
+            k.requestMethod = "POST"
+            k.doOutput = true
+            k.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            k.setRequestProperty("User-Agent", "CrmPhone/2.0")
+            k.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = k.responseCode
+            val st = if (code in 200..299) k.inputStream else k.errorStream
+            val txt = st?.bufferedReader()?.use { it.readText() } ?: ""
+            val j = try { JSONObject(txt) } catch (e: Exception) { JSONObject().put("ok", false).put("error", "Server error ($code)") }
+            if (code == 403) j.put("auth", true)
+            j
+        } catch (e: Exception) {
+            JSONObject().put("ok", false).put("error", "No internet or the CRM is not reachable")
+        } finally {
+            conn?.disconnect()
+        }
     }
 }
